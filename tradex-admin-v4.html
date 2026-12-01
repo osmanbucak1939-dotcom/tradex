@@ -7841,7 +7841,7 @@ function renderWithdrawReqs() {
         + (function(){
             var _a=parseFloat(r.amount||0), _c=r.currency||'USD';
             if(_c==='USD') return '$'+_a.toFixed(2);
-            var _u=(typeof convertToUsd==='function')?convertToUsd(_a,_c):_a;
+            var _u=(parseFloat(r.amountUsd)>0)?parseFloat(r.amountUsd):((typeof convertToUsd==='function')?convertToUsd(_a,_c):_a);
             return _a.toFixed(2)+' '+_c+' <span style="color:#888;font-weight:400;font-size:12px;">→ $'+parseFloat(_u).toFixed(2)+'</span>';
           })()
         + '</td>'
@@ -7860,7 +7860,7 @@ function approveReq(id) {
   if(r.accountId&&typeof _reqUpdateBalance==='function'){
     var _wdAmtRaw = +(r.amount||0);
     var _wdCur = r.currency || 'USD';
-    var _wdUsd = convertToUsd(_wdAmtRaw, _wdCur);
+    var _wdUsd = (parseFloat(r.amountUsd) > 0 && _wdCur !== 'USD') ? parseFloat(r.amountUsd) : convertToUsd(_wdAmtRaw, _wdCur);   // 2026-12-01: talep anındaki kur
     var _wdNote = (r.method||'') + ' çekim #' + id + (_wdCur!=='USD' ? ' ('+_wdAmtRaw+' '+_wdCur+' → $'+_wdUsd+')' : '');
     _reqUpdateBalance(r.accountId, -_wdUsd, 'withdraw', _wdNote, function(newBal){
       renderWithdrawReqs();
