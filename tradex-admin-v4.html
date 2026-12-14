@@ -4195,7 +4195,7 @@ function adCalcStats(account, positions) {
     // etkiliyordu. Trader/köprü/functions ile aynı düzeltme.
     margin+=_adQuoteToUsd(sym, nq*n.price*cs)/lv;
   });
-  var freeMargin=Math.max(0,equity-margin);
+  var freeMargin=equity-margin;   // 2026-12-14: eksiye düşebilir (trader ile aynı)
   var marginLvl=margin>0?(equity/margin*100):null;
   return {balance:bal,bonus:bonus,openPnl:openPnl,equity:equity,
           margin:margin,freeMargin:freeMargin,marginLvl:marginLvl,
