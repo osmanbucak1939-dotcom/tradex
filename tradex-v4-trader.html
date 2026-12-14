@@ -5056,7 +5056,9 @@ function placeOrder(side) {
   var _newEquity = balance + _chkPL;
   var _newMarginLvl = _newMarginUsed > 0 ? (_newEquity / _newMarginUsed * 100) : null;
 
-  if(_newMarginLvl !== null && _newMarginLvl <= _stopOutLvl) {
+  // 2026-12-14: HEDGE — net pozisyonu büyütmeyen (ters yönde, eşit veya küçük lot) işlem teminatı
+  // artırmaz, aksine düşürür; serbest teminat 0/eksi olsa da her zaman açılabilmeli.
+  if(netQty > 0 && _newMarginLvl !== null && _newMarginLvl <= _stopOutLvl) {
     { var _im2L=(typeof _LANGS!=='undefined'&&typeof _curLang!=='undefined'?(_LANGS[_curLang]||_LANGS.tr):null); showToast(_im2L?_im2L.insufficientMarginTitle2:'Yetersiz Marj', (_im2L?_im2L.marginLvlTooLow:'İşlem açılamaz — Marj seviyesi %') + _newMarginLvl.toFixed(0) + ' (Min: %' + _stopOutLvl + ')'); }
     return;
   }
@@ -9442,7 +9444,7 @@ function txCalcStats(account, posArr) {
   });
   return {
     balance:bal, bonus:bonus, openPnl:openPnl, equity:equity,
-    margin:margin, freeMargin:Math.max(0,equity-margin),
+    margin:margin, freeMargin:equity-margin,   // 2026-12-14: eksiye düşebilir (MT4/5 gibi); önceden 0'da kalıyordu
     marginLvl:margin>0?(equity/margin*100):null,
     openCount:(posArr||[]).length
   };
