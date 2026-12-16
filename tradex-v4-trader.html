@@ -11016,7 +11016,7 @@ function mob(){ return _txIsMobile(); }
       balanceCaps:'BAKİYE', equityCaps:'VARLIK', marginCaps:'TEMİNAT', freeMarginCaps:'SERBEST TEMİNAT',
       openPnlShort:'AÇIK K/Z', marginLvlCaps:'TEMİNAT SEVİYESİ', noFinanceTxYet:'Henüz finansal işlem yok',
       sideLbl:'Yön', amountLbl:'Miktar', dateTimeLbl:'Tarih/Saat', closeLbl:'Kapat', pnlLbl:'K/Z',
-      dateTimeLbl2:'Zaman', histOpenTimeLbl:'Açılış Zamanı', histCloseTimeLbl:'Kapanış Zamanı', pnlDollarLbl:'K/Z $', reasonLbl:'Sebep', noHistDesktop:'İşlem geçmişi boş',
+      dateTimeLbl2:'Zaman', commissionLbl:'Komisyon', histOpenTimeLbl:'Açılış Zamanı', histCloseTimeLbl:'Kapanış Zamanı', pnlDollarLbl:'K/Z $', reasonLbl:'Sebep', noHistDesktop:'İşlem geçmişi boş',
       typeLbl2:'Tür', actionLbl:'İşlem',
       catBist:'BİST', catForex:'PARİTELER (FOREX)', catCommodity:'EMTİALAR',
       catIndices:'ENDEKSLER', catCrypto:'KRİPTO', catStocks:'HİSSELER', catFav:'FAVORİLER',
@@ -11091,7 +11091,7 @@ function mob(){ return _txIsMobile(); }
       balanceCaps:'BALANCE', equityCaps:'EQUITY', marginCaps:'MARGIN', freeMarginCaps:'FREE MARGIN',
       openPnlShort:'OPEN P&L', marginLvlCaps:'MARGIN LEVEL', noFinanceTxYet:'No financial transactions yet',
       sideLbl:'Side', amountLbl:'Amount', dateTimeLbl:'Date/Time', closeLbl:'Close', pnlLbl:'P&L',
-      dateTimeLbl2:'Time', histOpenTimeLbl:'Open Time', histCloseTimeLbl:'Close Time', pnlDollarLbl:'P&L $', reasonLbl:'Reason', noHistDesktop:'No trade history',
+      dateTimeLbl2:'Time', commissionLbl:'Commission', histOpenTimeLbl:'Open Time', histCloseTimeLbl:'Close Time', pnlDollarLbl:'P&L $', reasonLbl:'Reason', noHistDesktop:'No trade history',
       typeLbl2:'Type', actionLbl:'Action',
       catBist:'BIST', catForex:'FOREX PAIRS', catCommodity:'COMMODITIES',
       catIndices:'INDICES', catCrypto:'CRYPTO', catStocks:'STOCKS', catFav:'FAVORITES',
@@ -11192,10 +11192,25 @@ function mob(){ return _txIsMobile(); }
   // ── POZİSYON DETAY MODAL ──────────────────────────
   var _mPosId = null;
 
+  // 2026-12-16: kapalı işlem detayı Parçalı Kapat / SL-TP satırlarını gizliyordu ve açık pozisyon
+  // detayında GERİ AÇILMIYORDU → kapalı bir işleme baktıktan sonra açık pozisyonda Parçalı Kapat görünmüyordu.
+  function _mPMCostLbl(closed){
+    var v=document.getElementById('mPMCost'); var lb=v && v.previousElementSibling; if(!lb) return;
+    var _L=(typeof _LANGS!=='undefined' && (_LANGS[_curLang]||_LANGS.tr)) || {};
+    if(closed){ lb.setAttribute('data-lang','commissionLbl'); lb.textContent=_L.commissionLbl||'Komisyon'; lb.classList.remove('tx-term'); lb.removeAttribute('title'); delete lb.dataset.termKey; }
+    else if(lb.getAttribute('data-lang')!=='margin'){ lb.setAttribute('data-lang','margin'); lb.textContent=_L.margin||'Teminat'; lb.classList.add('tx-term'); lb.dataset.termKey='margin'; }
+  }
+  function _mPMRows(open){
+    var pr=document.getElementById('mPMPartialRow'); if(pr) pr.style.display = open ? 'flex' : 'none';
+    var cb=document.getElementById('mPMCloseBtn'); if(cb) cb.style.display = open ? 'block' : 'none';
+    var sl=document.getElementById('mPMSLInput'); var row = sl && sl.parentElement && sl.parentElement.parentElement;
+    if(row) row.style.display = open ? 'grid' : 'none';
+  }
   window.mPosDetail = function(id) {
     var pos = (typeof positions!=='undefined'?positions:[]).find(function(p){return p.id===id;});
     if(!pos) return;
     _mPosId = id;
+    _mPMRows(true);
     var sc = (typeof symConfig!=='undefined'&&symConfig)?symConfig.find(function(s){return s.sym===pos.sym;}):null;
     var dec = sc?parseInt(sc.decimals)||2:2;
     var cur = (typeof prices!=='undefined'&&prices[pos.sym])?prices[pos.sym].price:pos.openPrice;
@@ -11215,10 +11230,11 @@ function mob(){ return _txIsMobile(); }
     set('mPMCurPrice', fp2(cur,dec));
     var curLbl2=document.getElementById('mPMCurLabel'); if(curLbl2) curLbl2.textContent=(_LANGS[_curLang]||_LANGS.tr).currentLbl;
     set('mPMLot', pos.qty);
+    _mPMCostLbl(false);
     set('mPMCost', pos.cost?'$'+fp2(pos.cost):'—');
     set('mPMSL', pos.sl?fp2(pos.sl,dec):'—');
     set('mPMTP', pos.tp?fp2(pos.tp,dec):'—');
-    set('mPMSwap', pos.swapTotal?'$'+fp2(pos.swapTotal):'$0.00');
+    set('mPMSwap', pos.swapTotal?'$'+fp2(pos.swapTotal):'$0,00');
     set('mPMTime', dt);
     // Input'ları doldur
     var slIn=document.getElementById('mPMSLInput'); if(slIn) slIn.value=pos.sl||'';
@@ -11259,10 +11275,12 @@ function mob(){ return _txIsMobile(); }
     set('mPMCurPrice', fp2(_cp,dec));
     var curLbl=document.getElementById('mPMCurLabel'); if(curLbl) curLbl.textContent=(_LANGS[_curLang]||_LANGS.tr).closedLbl;
     set('mPMLot', h.qty);
-    set('mPMCost', '—');
+    // 2026-12-16: kapalı işlemde teminat yok → yerine ödenen komisyon
+    _mPMCostLbl(true);
+    set('mPMCost', '$'+fp2(Math.abs(parseFloat(h.commission)||0)));
     set('mPMSL', h.sl?fp2(h.sl,dec):'—');
     set('mPMTP', h.tp?fp2(h.tp,dec):'—');
-    set('mPMSwap', h.swapTotal?'$'+fp2(h.swapTotal):'$0.00');
+    set('mPMSwap', h.swapTotal?'$'+fp2(h.swapTotal):'$0,00');
     set('mPMTime', dtOpen+' → '+dt);
     var slIn=document.getElementById('mPMSLInput'); if(slIn) slIn.value='';
     var tpIn=document.getElementById('mPMTPInput'); if(tpIn) tpIn.value='';
@@ -11270,6 +11288,7 @@ function mob(){ return _txIsMobile(); }
     var closeBtn=document.getElementById('mPMCloseBtn');
     if(closeBtn) closeBtn.style.display='none';
     var _prow=document.getElementById('mPMPartialRow'); if(_prow) _prow.style.display='none';
+    _mPMRows(false);
     var modal=document.getElementById('mPosModal');
     if(modal){ modal.style.display='flex'; }
   };
@@ -11286,8 +11305,7 @@ function mob(){ return _txIsMobile(); }
   window.mPosModalClose = function(){
     var modal=document.getElementById('mPosModal');
     if(modal) modal.style.display='none';
-    var closeBtn=document.getElementById('mPMCloseBtn');
-    if(closeBtn) closeBtn.style.display='block';
+    _mPMRows(true);
     _mPosId=null;
   };
 
