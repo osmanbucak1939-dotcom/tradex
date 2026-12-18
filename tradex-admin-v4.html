@@ -13011,6 +13011,7 @@ function adEditHistory(btn){
     +'<div><label class="ad-label">KONTRAT BÜYÜKLÜĞÜ '+_adCsHint(h.sym,h.contractSize)+'</label><input class="ad-input" id="he_cs" type="number" step="any" value="'+(parseFloat(h.contractSize)||1)+'" oninput="_adHistRecalcPnl()"></div>'
     +'<div><label class="ad-label">SWAP</label><input class="ad-input" id="he_swap" type="number" step="any" value="'+(h.swapTotal||0)+'" oninput="_adHistRecalcPnl()"></div>'
     +'<div><label class="ad-label">KOMİSYON</label><input class="ad-input" id="he_com" type="number" step="any" value="'+(h.commission||0)+'"></div>'
+    +'<div style="grid-column:1/-1"><label class="ad-label">SONUÇ</label><select class="ad-input" id="he_reason">'+_adReasonOptions(h.closeReason)+'</select></div>'
     +'<div style="grid-column:1/-1"><label class="ad-label">AÇILIŞ</label><input class="ad-input" id="he_otime" type="datetime-local" value="'+openVal+'"></div>'
     +'<div style="grid-column:1/-1"><label class="ad-label">KAPANIS</label><input class="ad-input" id="he_ctime" type="datetime-local" value="'+closeVal+'"></div>'
     +'</div>'
@@ -13046,9 +13047,30 @@ function _adHistRecalcPnl(){
   if(pnlEl) pnlEl.value = newPnl.toFixed(2);
 }
 
+// 2026-12-18: kapanan pozisyonun SONUÇ alanı elle seçilebilir (TP / SL / Stop-Out / Manuel …)
+var _AD_REASONS = [
+  ['manuel','Manuel — Müşteri'], ['admin-kapat','Manuel — Admin'], ['admin-tumunu-kapat','Manuel — Admin (Tümü)'],
+  ['tp','Take Profit'], ['sl','Stop Loss'], ['stop_out','Stop-Out'], ['parçalı','Parçalı Kapatma']
+];
+function _adReasonOptions(cur){
+  var c = cur || 'manuel'; if(c === 'margin') c = 'stop_out';
+  var known = _AD_REASONS.some(function(r){ return r[0] === c; });
+  var opts = _AD_REASONS.map(function(r){ return '<option value="'+r[0]+'"'+(r[0]===c?' selected':'')+'>'+r[1]+'</option>'; }).join('');
+  if(!known) opts = '<option value="'+String(c).replace(/"/g,'&quot;')+'" selected>'+String(c).replace(/</g,'&lt;')+'</option>' + opts;
+  return opts;
+}
 function adSaveHistEdit(){
   var h = _adHistory[_adEditHistIdx];
   if(!h) return;
+  var _rs = document.getElementById('he_reason');
+  if(_rs && _rs.value && _rs.value !== (h.closeReason || 'manuel')){
+    h.closeReason = _rs.value;
+    // TP / SL / Stop-Out sunucu tarafından kapatılmış gibi etiketlenir; manuel seçimler admin/müşteri
+    if(_rs.value === 'tp' || _rs.value === 'sl' || _rs.value === 'stop_out') h.closedBy = 'risk_engine';
+    else if(h.closedBy === 'risk_engine') delete h.closedBy;
+    h.reasonEditedBy = (typeof _currentStaff!=='undefined' && _currentStaff) ? (_currentStaff.name || _currentStaff.email || '') : '';
+    h.reasonEditedAt = new Date().toISOString();
+  }
   var oldPnl = parseFloat(h.pnl)||0;
   h.qty        = parseFloat((document.getElementById('he_qty')||{}).value)   || h.qty;
   h.openPrice  = parseFloat((document.getElementById('he_open')||{}).value)  || h.openPrice;
